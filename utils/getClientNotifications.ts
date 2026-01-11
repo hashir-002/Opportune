@@ -1,0 +1,44 @@
+import { supabase } from "../lib/supabase";
+
+type ClientNotificationFrom = {
+  id: string;
+  name: string | null;
+};
+
+export type ClientNotification = {
+  id: string;
+  message?: string | null;
+  created_at?: string | null;
+  isViewed?: boolean | null;
+  from?: ClientNotificationFrom | null;
+  project_id?: { id: string; title: string | null; status: string | null } | string | null;
+  to?: string | null;
+  [key: string]: any;
+};
+
+export const getClientNotifications = async () => {
+  try {
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+    if (authError) throw authError;
+    if (!user) throw new Error("No logged-in user found.");
+
+    const { data, error } = await supabase
+      .from("client_notifications")
+      // Expand foreign keys: "from" (profiles) and "project_id" (projects)
+      .select("id,message,created_at,isViewed,to, from(id,name), project_id(id,title,status)")
+      .eq("to", user.id)
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    return { success: true, data: (data as unknown as ClientNotification[]) ?? [] };
+  } catch (err: any) {
+    console.error("Error fetching client notifications:", err.message);
+    return { success: false, error: err.message };
+  }
+};
+
+
